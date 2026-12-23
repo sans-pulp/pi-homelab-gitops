@@ -1,0 +1,69 @@
+# A copy of the database every night, kept for 14 days. It is on the same drive as the database, so it
+# covers mistakes, not a dead drive. Lab 06 sends copies to GCS.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: backup
+spec:
+  schedule: "30 3 * * *"
+  timeZone: America/Toronto
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        metadata:
+          labels: {app: backup}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            fsGroup: 70
+            seccompProfile: {type: RuntimeDefault}
+          containers:
+            - name: backup
+              image: postgres:17-alpine
+              command: [sh, -ec]
+              args:
+                - |
+                  # A new pod gets through the network policy a few seconds after it starts.
+                  for try in $(seq 30); do pg_isready -q -h postgres -U manna && break; sleep 2; done
+                  umask 077
+                  file=/backups/manna-$(date +%F).dump
+                  pg_dump -h postgres -U manna -Fc -f "$file.part" manna
+                  pg_restore --list "$file.part" > /dev/null
+                  mv "$file.part" "$file"
+                  find /backups -name 'manna-*.dump' -mtime +14 -delete
+                  ls -l /backups
+              env:
+                - name: PGPASSWORD
+                  valueFrom: {secretKeyRef: {name: manna-secrets, key: DB_PASSWORD}}
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}
+                limits: {memory: 128Mi}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: {drop: [ALL]}
+              volumeMounts:
+                - {name: backups, mountPath: /backups}
+          volumes:
+            - name: backups
+              persistentVolumeClaim: {claimName: backups}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backups
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false   # never delete backups from Git
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests: {storage: 2Gi}

@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: manna
+  labels: {app: manna}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}          # hostPort: two copies can't share it
+  selector:
+    matchLabels: {app: manna}
+  template:
+    metadata:
+      labels: {app: manna}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      imagePullSecrets:
+        - {name: ghcr}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: migrate               # brings the database up to date; retried until Postgres is ready
+          image: ghcr.io/la-pulp/manna
+          command: [alembic, upgrade, head]
+          env: &database
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: manna-secrets, key: DB_PASSWORD}}
+            - name: DATABASE_URL
+              value: postgresql+psycopg://manna:$(DB_PASSWORD)@postgres:5432/manna
+          resources: &resources
+            requests: {cpu: 20m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+      containers:
+        - name: manna
+          image: ghcr.io/la-pulp/manna
+          env: *database
+          envFrom:
+            - secretRef: {name: manna-secrets}   # YVP_APP_KEY, API_BIBLE_KEY
+          ports:
+            # Only the Pi itself can open this port. Tailscale Serve passes it on, so the LAN can't
+            # reach Manna: it has no password, and believes whoever says "I'm Glo".
+            - {name: http, containerPort: 8000, hostPort: 8001, hostIP: 127.0.0.1}
+          readinessProbe:
+            httpGet: {path: /manna/api/healthz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /manna/api/healthz, port: http}
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources: *resources
+          securityContext: *locked
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
