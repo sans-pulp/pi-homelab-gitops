@@ -11,5 +11,6 @@ Joy's platform keeps its own records in `somepulp/platform-docs`. Decisions that
 | [0003](0003-lan-ip-plan.md) | LAN address plan for both Pis (no real addresses here) | Accepted, 11 Nov 2026 |
 | [0004](0004-workload-placement.md) | What runs on which Pi, the RAM budget; joy-pi owns metrics | Accepted, 11 Nov 2026 |
 | [0005](0005-node-naming.md) | Node naming: keep `pi-node-1` | Accepted, 11 Nov 2026 |
+| [0006](0006-manna-on-pi-node-1.md) | Manna runs on `pi-node-1` for now | Accepted, 23 Dec 2026 |
 
 This repo is public: records never contain real IP addresses, ranges or tailnet names. Those live in the private trackers.

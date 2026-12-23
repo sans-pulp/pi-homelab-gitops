@@ -78,6 +78,7 @@ git push
 |---|---|---|
 | whoami | default | HTTP echo service, used for ingress/GitOps validation |
 | argocd-config | argocd | ArgoCD ingress configuration |
+| manna | manna | Private Bible reading app with its own Postgres |
 
 ## Related
 
