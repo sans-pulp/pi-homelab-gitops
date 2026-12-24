@@ -10,9 +10,9 @@ A private Bible reading app. The code is in the private repo `la-pulp/manna`; th
 | Its own Postgres 17 | `postgres.yaml`, on a `local-path` volume |
 | Nightly backup, 03:30, kept 14 days | `backup.yaml`, on its own volume |
 | Who can connect | `network-policy.yaml`: only Manna and the backup reach Postgres, and only the Pi itself reaches Manna |
-| Keys, database password, image login | Secrets made by hand, never Git. An ExternalSecret replaces them in Lab 05 |
+| Keys, database password, image login, who is who | Secrets made by hand, never Git. An ExternalSecret replaces them in Lab 05 |
 
-Tailscale Serve is the only way in. Manna has no password, so never give it an Ingress, a NodePort or
+Tailscale Serve is the only way in, and tells Manna whose account is asking. Never give Manna an Ingress, a NodePort or
 Tailscale Funnel. This repo is public: no keys, addresses, tailnet names or Bible text here.
 
 `<pi>` below is the name you use to ssh to `pi-node-1`.
@@ -37,14 +37,25 @@ Tailscale Funnel. This repo is public: no keys, addresses, tailnet names or Bibl
      ssh <pi> 'kubectl -n manna create secret generic manna-secrets --from-env-file=/dev/stdin'
    ```
 
-3. **Merge**, then watch it start on the Pi. The first start restarts `migrate` until Postgres is ready:
+3. **Who is who.** On the Pi. The accounts are the ones shown in the Tailscale app. They are private, so
+   they never go in this repo. Manna won't start without both:
+
+   ```sh
+   read -rp "Glo's Tailscale account: " GLO; read -rp "Joy's Tailscale account: " JOY
+   kubectl -n manna patch secret manna-secrets \
+     -p "{\"stringData\":{\"GLO_LOGIN\":\"$GLO\",\"JOY_LOGIN\":\"$JOY\"}}"
+   ```
+
+   To change one later, run it again, then `kubectl -n manna rollout restart deploy/manna`.
+
+4. **Merge**, then watch it start on the Pi. The first start restarts `migrate` until Postgres is ready:
 
    ```sh
    kubectl -n manna get pods -w
    curl http://localhost:8001/manna/api/healthz      # {"status":"ok"}
    ```
 
-4. **Private address.** On the Pi. Port 8443 keeps Tailscale away from Traefik's 443:
+5. **Private address.** On the Pi. Port 8443 keeps Tailscale away from Traefik's 443:
 
    ```sh
    sudo tailscale serve --bg --https=8443 --set-path=/manna http://localhost:8001/manna
