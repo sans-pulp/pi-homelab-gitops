@@ -25,7 +25,7 @@ spec:
         - name: migrate               # brings the database up to date; retried until Postgres is ready
           image: ghcr.io/la-pulp/manna
           command: [alembic, upgrade, head]
-          env: &database
+          env:
             - name: DB_PASSWORD
               valueFrom: {secretKeyRef: {name: manna-secrets, key: DB_PASSWORD}}
             - name: DATABASE_URL
@@ -40,12 +40,22 @@ spec:
       containers:
         - name: manna
           image: ghcr.io/la-pulp/manna
-          env: *database
           envFrom:
             - secretRef: {name: manna-secrets}   # YVP_APP_KEY, API_BIBLE_KEY
+          env:
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: manna-secrets, key: DB_PASSWORD}}
+            - name: DATABASE_URL
+              value: postgresql+psycopg://manna:$(DB_PASSWORD)@postgres:5432/manna
+            # Whose Tailscale account is whose. Named here so Manna won't start without them: it would
+            # let anyone pick a person.
+            - name: GLO_LOGIN
+              valueFrom: {secretKeyRef: {name: manna-secrets, key: GLO_LOGIN}}
+            - name: JOY_LOGIN
+              valueFrom: {secretKeyRef: {name: manna-secrets, key: JOY_LOGIN}}
           ports:
-            # Only the Pi itself can open this port. Tailscale Serve passes it on, so the LAN can't
-            # reach Manna: it has no password, and believes whoever says "I'm Glo".
+            # Only the Pi itself can open this port. Tailscale Serve passes it on and says who is asking.
+            # Manna believes it, so nothing else may reach this port.
             - {name: http, containerPort: 8000, hostPort: 8001, hostIP: 127.0.0.1}
           readinessProbe:
             httpGet: {path: /manna/api/healthz, port: http}

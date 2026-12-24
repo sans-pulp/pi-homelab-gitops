@@ -15,7 +15,7 @@ Status: Accepted by Glo, 23 Dec 2026 · Changes the "Bible app" row of [0004](00
 ## Consequences
 - `pi-node-1` carries about 0.25 GB more than 0004 planned. Measure after Lab 09; Manna is an easy one to move.
 - Until Lab 06, a dead drive loses anything not copied to the laptop.
-- Manna believes whoever says "I'm Glo" or "I'm Joy", as it did on the laptop. Everyone who can open it is on Glo's tailnet or has this node shared with them.
+- Manna knows who is reading from the Tailscale account that Serve passes on. Other accounts are turned away. (Added 24 Dec 2026; at first Manna asked.)
 
 ## Rejected
 - Waiting for Labs 05–09: nothing in Manna needs them first.
