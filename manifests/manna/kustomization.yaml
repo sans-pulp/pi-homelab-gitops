@@ -5,7 +5,8 @@ resources:
   - postgres.yaml
   - manna.yaml
   - backup.yaml
+  - backup-before-update.yaml
   - network-policy.yaml
 images:
   - name: ghcr.io/la-pulp/manna
-    newTag: "9679827dd659"   # the commit that built the image; change it by PR to update Manna
+    newTag: "f57e9e385a67"   # the commit that built the image; change it by PR to update Manna

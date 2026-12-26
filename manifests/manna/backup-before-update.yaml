@@ -1,0 +1,55 @@
+# A copy of the database before each update. Argo CD runs this first (a PreSync hook) and only goes on
+# if it succeeds, so a failed backup leaves the running version alone. It needs the database, so leave
+# this file out of kustomization.yaml until the first setup has finished.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: backup-before-update
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation   # keeps the last one, for its logs
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels: {app: backup}   # the network policy lets this reach Postgres
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: backup
+          image: postgres:17-alpine
+          command: [sh, -ec]
+          args:
+            - |
+              # A new pod gets through the network policy a few seconds after it starts.
+              for try in $(seq 30); do pg_isready -q -h postgres -U manna && break; sleep 2; done
+              umask 077
+              # The time keeps it apart from the nightly copy, which deletes both after 14 days.
+              file=/backups/manna-$(date +%F-%H%M%S)-before-update.dump
+              pg_dump -h postgres -U manna -Fc -f "$file.part" manna
+              pg_restore --list "$file.part" > /dev/null
+              mv "$file.part" "$file"
+              ls -l /backups
+          env:
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: manna-secrets, key: DB_PASSWORD}}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: backups, mountPath: /backups}
+      volumes:
+        - name: backups
+          persistentVolumeClaim: {claimName: backups}

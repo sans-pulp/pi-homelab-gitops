@@ -9,6 +9,7 @@ A private Bible reading app. The code is in the private repo `la-pulp/manna`; th
 | The app | `manna.yaml`. An init container updates the database first |
 | Its own Postgres 17 | `postgres.yaml`, on a `local-path` volume |
 | Nightly backup, 03:30, kept 14 days | `backup.yaml`, on its own volume |
+| Backup before each update | `backup-before-update.yaml`. If it fails, Argo CD doesn't update |
 | Who can connect | `network-policy.yaml`: only Manna and the backup reach Postgres, and only the Pi itself reaches Manna |
 | Keys, database password, image login, who is who | Secrets made by hand, never Git. An ExternalSecret replaces them in Lab 05 |
 
@@ -48,7 +49,8 @@ Tailscale Funnel. This repo is public: no keys, addresses, tailnet names or Bibl
 
    To change one later, run it again, then `kubectl -n manna rollout restart deploy/manna`.
 
-4. **Merge**, then watch it start on the Pi. The first start restarts `migrate` until Postgres is ready:
+4. **Merge**, without `backup-before-update.yaml` in `kustomization.yaml` (there is no database to copy yet;
+   add it afterwards). Then watch it start on the Pi. The first start restarts `migrate` until Postgres is ready:
 
    ```sh
    kubectl -n manna get pods -w
@@ -79,7 +81,8 @@ copy for anything else, and never run `docker compose down -v` before that.
 ## Update Manna
 
 Each merge in `la-pulp/manna` saves an image named after its commit. Put that name in `newTag` in
-`kustomization.yaml` and merge.
+`kustomization.yaml` and merge. Argo CD backs up the database first. To see how that went:
+`kubectl -n manna logs job/backup-before-update`.
 
 ## Backups
 
