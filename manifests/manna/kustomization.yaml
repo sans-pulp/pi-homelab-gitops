@@ -9,4 +9,4 @@ resources:
   - network-policy.yaml
 images:
   - name: ghcr.io/la-pulp/manna
-    newTag: "2003db83dd83"   # the commit that built the image; change it by PR to update Manna
+    newTag: "9ec623dd6e28"   # the commit that built the image; change it by PR to update Manna
